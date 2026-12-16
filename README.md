@@ -46,6 +46,16 @@ MultitouchSupport framework, which is what makes raw trackpad touches possible.
 That's also why Margin can't be in the Mac App Store, and why a macOS update could
 break it.
 
+## Security updates
+
+**0.2.1** fixes a problem in 0.2.0: another program already running on your Mac
+could start Margin in its screenshot mode and use Margin's Accessibility
+permission to read the names of buttons, links and tabs in an open app. It
+couldn't click or type. The code that did this is now left out of public builds.
+
+Update if you have 0.2.0 or earlier, and quit the old copy first. To report a
+problem, see [SECURITY.md](SECURITY.md).
+
 ## License
 
 MIT. See `LICENSE`. The Blender add-on in `plugins/blender` is GPL-3.0-or-later,

@@ -732,6 +732,9 @@ enum Snapshot {
                 let youtubeBinding = Binding(get: { youtube }, set: { youtube = $0 })
                 write(ProfilePane(profile: youtubeBinding, isBase: false, config: config, model: model, onDelete: {}),
                       size: NSSize(width: 760, height: 640), appearance: appearance, to: base.appendingPathComponent("youtube-\(name).png"))
+#if MARGIN_DEV
+                // Only in a developer's own copy: in a public build, any program could
+                // use this to read another app's windows with Margin's Accessibility.
                 // A real app's windows, so this needs it running and Accessibility.
                 if let app = ProcessInfo.processInfo.environment["MARGIN_SNAPSHOT_APP"],
                    let name = NSRunningApplication.runningApplications(withBundleIdentifier: app).first?.localizedName {
@@ -741,6 +744,7 @@ enum Snapshot {
                               size: NSSize(width: 460, height: 420), appearance: appearance, to: base.appendingPathComponent("\(file)-\(name)-\(appearance == .aqua ? "light" : "dark").png"), wait: 6)
                     }
                 }
+#endif
                 for (file, id, app) in [("toast", "com.microsoft.VSCode", "Visual Studio Code"), ("toast-blender", Packs.blender.bundleIDs[0], "Blender")] {
                     let fresh = ToastState()
                     fresh.app = app

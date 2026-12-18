@@ -62,4 +62,10 @@ public enum Detents {
         let low = min(old, new), high = max(old, new)
         return detents.contains { $0 != old && $0 >= low && $0 <= high }
     }
+
+    /// True when a volume slide should get the stronger tick: it reached
+    /// silence, or it passed the level saved as the notch.
+    public static func volumeLandmark(from old: Double, to new: Double, notch: Double?) -> Bool {
+        crossed(from: old, to: new, detents: [0] + (notch.map { [$0] } ?? []))
+    }
 }

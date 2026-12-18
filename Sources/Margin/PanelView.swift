@@ -64,7 +64,7 @@ struct PanelHost: View {
 }
 
 struct PanelView: View {
-    static let size = NSSize(width: 340, height: 672)
+    static let size = NSSize(width: 340, height: 718)
     static let glanceHeight: CGFloat = 640
 
     @ObservedObject var model: AppModel
@@ -213,8 +213,17 @@ struct PanelView: View {
 
         Divider()
         sectionTitle("While Sliding")
-        toggleRow("cursorarrow", "Freeze Cursor", "Pointer stays put while sliding", $store.config.holdCursor)
+        toggleRow("hand.raised", "Separate Edges", "Edges never move or click the pointer", $store.config.separateEdges)
         toggleRow("dial.low.fill", "Fine Control", "Hold ⇧⌥ for quarter steps", $store.config.fineControl)
+        PanelRow(symbol: "dot.radiowaves.left.and.right", title: "Volume Notch", detail: notchDetail, prominent: store.config.volumeNotch != nil) {
+            if store.config.volumeNotch == nil {
+                Button("Set") { store.config.volumeNotch = state.volume }
+                    .controlSize(.small).disabled(state.volume == nil)
+                    .help("Use the volume as it is now")
+            } else {
+                Button("Clear") { store.config.volumeNotch = nil }.controlSize(.small)
+            }
+        }
 
         Divider()
         sectionTitle("General")
@@ -238,6 +247,11 @@ struct PanelView: View {
             quitButton
         }
         .buttonStyle(.plain)
+    }
+
+    private var notchDetail: String {
+        if let notch = store.config.volumeNotch { return "Stronger tick at \(Int((notch * 100).rounded()))%" }
+        return "Stronger tick at the level it's at now"
     }
 
     // MARK: Pieces
@@ -267,6 +281,9 @@ struct PanelView: View {
     private var moreMenu: some View {
         Menu {
             Toggle("Enabled", isOn: $store.config.enabled)
+            if let title = model.turnOffTitle {
+                Toggle(title, isOn: Binding(get: { model.offInCurrentApp }, set: { model.offInCurrentApp = $0 }))
+            }
             Button("All Apps…") { model.showSettings() }
             Button(model.edgeGuideTitle) { model.showEdgeGuide() }
             Button("Learn a Shortcut…") { model.startLearning() }

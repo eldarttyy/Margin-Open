@@ -66,11 +66,16 @@ final class AppModel: ObservableObject {
         store.onChange = { [weak self] config in
             guard let self else { return }
             controller.update(config: running, context: context)
+            // Which devices are open is decided when they're opened.
+            if started, config.magicMouse != controller.includesMice { restartInput() }
             CursorGuard.shared.setActive(running.enabled)
             applyAppearance(config.appearance)
             applyCapsLayer(running.capsLayer)
         }
     }
+
+    /// True once touch input has been opened, which a snapshot never does.
+    private var started = false
 
     /// The config everything that acts on touches reads.
     var running: MarginConfig { store.config }
@@ -78,6 +83,7 @@ final class AppModel: ObservableObject {
     /// What's driving the edges right now, for the panel.
     var activeProfileName: String {
         let config = running
+        if config.isDisabled(in: context.bundleID) { return "Off in \(context.name ?? "this app")" }
         if let site = context.site.flatMap(Sites.pack(id:)) { return site.name }
         if let name = config.profile(forBundleID: context.bundleID)?.name { return name }
         guard config.smartEdges else { return "System controls" }
@@ -191,6 +197,7 @@ final class AppModel: ObservableObject {
         controller.learnWantsTouch = { learn.wantsTouch }
         controller.onLearnTouch = { zone in MainActor.assumeIsolated { learn.touched(zone) } }
         controller.start()
+        started = true
         deviceCount = controller.deviceCount
         CursorGuard.shared.setActive(running.enabled)
         CursorGuard.shared.installTap()
@@ -264,7 +271,8 @@ final class AppModel: ObservableObject {
     /// through apps with Cmd-Tab shouldn't leave a trail of toasts.
     private func scheduleToast(id: String, app: String) {
         pendingToast?.cancel()
-        guard running.explainNewApps else { return }
+        // Nothing to explain, and the toast would be marked as seen for later.
+        guard running.explainNewApps, !running.isDisabled(in: context.bundleID) else { return }
         let expected = context
         let task = DispatchWorkItem { [weak self] in
             guard let self, self.context == expected else { return }
@@ -337,6 +345,14 @@ final class AppModel: ObservableObject {
     }
 
     var customizeTitle: String { "Customize \(context.name ?? "Apps")…" }
+
+    /// Nil when the app in front can't be told apart, so there's nothing to offer.
+    var turnOffTitle: String? { context.bundleID.map { _ in "Turn Off in \(context.name ?? "This App")" } }
+
+    var offInCurrentApp: Bool {
+        get { running.isDisabled(in: context.bundleID) }
+        set { if let id = context.bundleID { store.config.setDisabled(newValue, in: id) } }
+    }
 
     /// Brings back the first-launch toast for the app in front, for anyone who missed it.
     func showEdgeGuide() {

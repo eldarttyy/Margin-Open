@@ -645,7 +645,13 @@ struct GeneralPane: View {
                 Picker("Trackpad haptics", selection: $store.config.haptics) {
                     ForEach(HapticLevel.allCases, id: \.self) { Text($0.title).tag($0) }
                 }
+                Toggle(isOn: $store.config.separateEdges) {
+                    Text("Keep edges separate from the pointer")
+                    Text("Touching an edge or corner never moves the cursor, clicks or drags. Turn off if you click with a thumb resting on an edge.")
+                }
                 Toggle("Hold the cursor during edge gestures", isOn: $store.config.holdCursor)
+                    .disabled(store.config.separateEdges)
+                Toggle("Use a Magic Mouse's touch surface too", isOn: $store.config.magicMouse)
             }
             Section("Zones") {
                 tuningSlider("Edge width", $store.config.tuning.edgeWidth, Tuning.edgeWidthRange, percent: true)

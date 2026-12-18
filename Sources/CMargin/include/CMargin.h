@@ -33,8 +33,9 @@ typedef void (*MRFrameHandler)(uintptr_t device, const MRTouch *touches, int32_t
 // Loads the frameworks. False means a symbol Margin needs has gone away.
 bool MRLoad(void);
 
-// Starts every multitouch device. Returns the device count, or -1 on failure.
-int32_t MRStart(MRFrameHandler handler, void *context);
+// Starts every trackpad, and every Magic Mouse too when `includeMice` is set.
+// Returns the number of devices started, or -1 on failure.
+int32_t MRStart(MRFrameHandler handler, void *context, bool includeMice);
 void MRStop(void);
 
 // Plays a trackpad click on the built-in device. Actuation 1...6, weakest first.

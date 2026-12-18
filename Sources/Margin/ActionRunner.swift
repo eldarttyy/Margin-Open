@@ -12,6 +12,7 @@ final class ActionRunner {
         var binding: ZoneBinding
         var haptics: HapticLevel
         var hud: Bool
+        var notch: Double?
     }
 
     /// Travel not yet acted on. Frames can outrun what a slider writes to, as
@@ -40,10 +41,10 @@ final class ActionRunner {
 
     /// Whatever follows a slide on this queue runs after that slide's travel has
     /// been applied, because the drain was queued first.
-    private func enqueueSlide(_ zone: ZoneID, delta: Double, binding: ZoneBinding, haptics: HapticLevel, hud: Bool) {
+    private func enqueueSlide(_ zone: ZoneID, delta: Double, binding: ZoneBinding, haptics: HapticLevel, hud: Bool, notch: Double?) {
         let idle = pendingSlides.withLock { pending -> Bool in
             let idle = pending.isEmpty
-            var slide = pending[zone] ?? PendingSlide(binding: binding, haptics: haptics, hud: hud)
+            var slide = pending[zone] ?? PendingSlide(binding: binding, haptics: haptics, hud: hud, notch: notch)
             slide.delta += delta
             pending[zone] = slide
             return idle
@@ -55,14 +56,14 @@ final class ActionRunner {
                 return pending
             }
             for (zone, slide) in slides {
-                self.slide(zone, slide.binding, delta: slide.delta, haptics: slide.haptics, hud: slide.hud)
+                self.slide(zone, slide.binding, delta: slide.delta, haptics: slide.haptics, hud: slide.hud, notch: slide.notch)
             }
         }
     }
 
-    func handle(_ event: GestureEvent, binding: ZoneBinding, haptics: HapticLevel, hud: Bool, fine: Bool = false, doubleTapWindow: Double = 0.3) {
+    func handle(_ event: GestureEvent, binding: ZoneBinding, haptics: HapticLevel, hud: Bool, notch: Double? = nil, fine: Bool = false, doubleTapWindow: Double = 0.3) {
         if case .slide(let zone, let delta) = event {
-            enqueueSlide(zone, delta: fine ? delta / 4 : delta, binding: binding, haptics: haptics, hud: hud)
+            enqueueSlide(zone, delta: fine ? delta / 4 : delta, binding: binding, haptics: haptics, hud: hud, notch: notch)
             return
         }
         queue.async { [self] in
@@ -124,7 +125,7 @@ final class ActionRunner {
 
     // MARK: Sliders
 
-    private func slide(_ zone: ZoneID, _ binding: ZoneBinding, delta: Double, haptics: HapticLevel, hud: Bool) {
+    private func slide(_ zone: ZoneID, _ binding: ZoneBinding, delta: Double, haptics: HapticLevel, hud: Bool, notch: Double?) {
         let travel = delta * binding.sensitivity * (binding.invert ? -1 : 1)
 
         if binding.mode == .semantic {
@@ -176,7 +177,9 @@ final class ActionRunner {
                 return
             }
             values[zone] = next
-            finishSlide(zone, binding.slider, next, haptics: haptics, hud: hud)
+            // Silence and the saved level are felt, so neither needs the readout.
+            let landmark = binding.slider == .volume && Detents.volumeLandmark(from: current, to: next, notch: notch)
+            finishSlide(zone, binding.slider, next, haptics: haptics, hud: hud, landmark: landmark)
         }
     }
 
@@ -221,9 +224,13 @@ final class ActionRunner {
         }
     }
 
-    private func finishSlide(_ zone: ZoneID, _ target: SliderTarget, _ value: Double, haptics: HapticLevel, hud: Bool) {
+    private func finishSlide(_ zone: ZoneID, _ target: SliderTarget, _ value: Double, haptics: HapticLevel, hud: Bool, landmark: Bool = false) {
         let detent = Int((value * Self.detents).rounded())
-        if let last = lastDetent[zone], last != detent, let tick = haptics.actuations?.detent { Haptics.play(tick) }
+        if landmark {
+            haptics.actuations.map { Haptics.play($0.confirm) }
+        } else if let last = lastDetent[zone], last != detent, let tick = haptics.actuations?.detent {
+            Haptics.play(tick)
+        }
         lastDetent[zone] = detent
         if hud {
             HUD.post(symbol: Self.symbol(for: target, value: value), title: target.title, value: value)

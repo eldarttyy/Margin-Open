@@ -67,6 +67,7 @@ public extension MarginConfig {
     /// mute corner stays put from app to app unless something claims it.
     func resolve(_ context: AppContext, capsHeld: Bool = false) -> [ZoneID: ResolvedBinding] {
         var result: [ZoneID: ResolvedBinding] = [:]
+        if isDisabled(in: context.bundleID) { return result }
 
         func apply(_ bindings: [ZoneID: ZoneBinding], _ layer: Layer) {
             for (zone, binding) in bindings { result[zone] = ResolvedBinding(binding: binding, layer: layer) }

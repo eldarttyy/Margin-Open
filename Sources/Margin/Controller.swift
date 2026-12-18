@@ -47,6 +47,8 @@ final class Controller {
     private let cursor = CursorGuard.shared
 
     private(set) var deviceCount: Int32 = 0
+    /// Whether the devices now open include Magic Mice.
+    private(set) var includesMice = false
 
     init(config: MarginConfig) {
         let context = AppContext()
@@ -76,11 +78,12 @@ final class Controller {
 
     @discardableResult
     func start() -> Bool {
+        includesMice = snapshot.withLock { $0.config.magicMouse }
         deviceCount = MRStart({ device, touches, count, _, context in
             guard let context else { return }
             let controller = Unmanaged<Controller>.fromOpaque(context).takeUnretainedValue()
             controller.frame(device: device, touches: touches, count: Int(count))
-        }, Unmanaged.passUnretained(self).toOpaque())
+        }, Unmanaged.passUnretained(self).toOpaque(), includesMice)
         return deviceCount > 0
     }
 
@@ -146,8 +149,10 @@ final class Controller {
 
         var events = engine.process(touches: samples, time: ProcessInfo.processInfo.systemUptime)
         // A physical press during an edge gesture is a click or drag, and the
-        // per-frame warp would otherwise fight the drag.
-        if engine.isTrackingEdge, CGEventSource.buttonState(.hidSystemState, button: .left) {
+        // per-frame warp would otherwise fight the drag. With separate edges the
+        // press is swallowed instead, so the gesture carries on.
+        if !current.config.separateEdges, engine.isTrackingEdge,
+           CGEventSource.buttonState(.hidSystemState, button: .left) {
             events += engine.cancel()
         }
         engines[device] = engine
@@ -179,14 +184,17 @@ final class Controller {
         case .began(let zone):
             let binding = engineBinding(zone) ?? ZoneBinding()
             gestureBindings[zone] = binding
-            if binding.hasTap || binding.hasDoubleTap { cursor.openClickGuard() }
+            if config.separateEdges || binding.hasTap || binding.hasDoubleTap { cursor.openClickGuard() }
             cursor.setAnchor()
+            // Separate edges never let the pointer follow a zone finger, not
+            // even during the dwell before a slide is committed.
+            if config.separateEdges { cursor.capture() }
             if learnWantsTouch() {
                 swallowing = true
                 DispatchQueue.main.async { self.onLearnTouch?(zone) }
             }
         case .captured:
-            if config.holdCursor { cursor.capture() }
+            if config.holdCursor || config.separateEdges { cursor.capture() }
         case .ended:
             cursor.release(restoringCursor: true)
             cursor.closeClickGuard(after: 0.2)
@@ -231,7 +239,7 @@ final class Controller {
         }
 
         guard let zone = event.zone, let binding = gestureBindings[zone] else { return }
-        runner.handle(event, binding: binding, haptics: config.haptics, hud: config.hud, fine: fine, doubleTapWindow: config.tuning.doubleTapMs / 1000)
+        runner.handle(event, binding: binding, haptics: config.haptics, hud: config.hud, notch: config.volumeNotch, fine: fine, doubleTapWindow: config.tuning.doubleTapMs / 1000)
     }
 }
 

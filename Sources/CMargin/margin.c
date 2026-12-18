@@ -19,13 +19,15 @@ static int (*pStart)(MTDeviceRef, int);
 static int (*pStopDevice)(MTDeviceRef);
 static bool (*pIsBuiltIn)(MTDeviceRef);
 static int (*pGetDeviceID)(MTDeviceRef, uint64_t *);
+static int (*pGetFamilyID)(MTDeviceRef, int *);
+static int (*pGetSurface)(MTDeviceRef, int *, int *);
 static CFTypeRef (*pActuatorCreate)(uint64_t);
 static int (*pActuatorOpen)(CFTypeRef);
 static int (*pActuatorActuate)(CFTypeRef, int32_t, uint32_t, float, float);
 static int (*pGetBrightness)(uint32_t, float *);
 static int (*pSetBrightness)(uint32_t, float);
 
-static CFArrayRef gDevices;
+static CFMutableArrayRef gDevices;
 static CFTypeRef gActuator;
 static MRFrameHandler gHandler;
 static void *gContext;
@@ -42,6 +44,8 @@ bool MRLoad(void) {
     BIND(mt, pStopDevice, "MTDeviceStop");
     BIND(mt, pIsBuiltIn, "MTDeviceIsBuiltIn");
     BIND(mt, pGetDeviceID, "MTDeviceGetDeviceID");
+    BIND(mt, pGetFamilyID, "MTDeviceGetFamilyID");
+    BIND(mt, pGetSurface, "MTDeviceGetSensorSurfaceDimensions");
     BIND(mt, pActuatorCreate, "MTActuatorCreateFromDeviceID");
     BIND(mt, pActuatorOpen, "MTActuatorOpen");
     BIND(mt, pActuatorActuate, "MTActuatorActuate");
@@ -71,21 +75,38 @@ static void openActuator(MTDeviceRef device) {
     else CFRelease(actuator);
 }
 
-int32_t MRStart(MRFrameHandler handler, void *context) {
+// A Magic Mouse reports touches like a trackpad does, but a finger rests on
+// its edges all the time. Its surface is taller than it is wide, which no
+// trackpad's is. The family IDs cover a system that won't report the size.
+static bool isMouse(MTDeviceRef device) {
+    if (pIsBuiltIn && pIsBuiltIn(device)) return false;
+    int width = 0, height = 0;
+    if (pGetSurface && pGetSurface(device, &width, &height) == 0 && width > 0 && height > 0) {
+        return height > width;
+    }
+    int family = 0;
+    return pGetFamilyID && pGetFamilyID(device, &family) == 0 && (family == 112 || family == 113);
+}
+
+int32_t MRStart(MRFrameHandler handler, void *context, bool includeMice) {
     if (!MRLoad()) return -1;
     MRStop();
     gHandler = handler;
     gContext = context;
-    gDevices = pCreateList();
-    if (!gDevices) return -1;
-    CFIndex count = CFArrayGetCount(gDevices);
+    CFArrayRef all = pCreateList();
+    if (!all) return -1;
+    gDevices = CFArrayCreateMutable(kCFAllocatorDefault, 0, &kCFTypeArrayCallBacks);
+    CFIndex count = CFArrayGetCount(all);
     for (CFIndex i = 0; i < count; i++) {
-        MTDeviceRef device = (MTDeviceRef)CFArrayGetValueAtIndex(gDevices, i);
+        MTDeviceRef device = (MTDeviceRef)CFArrayGetValueAtIndex(all, i);
+        if (!includeMice && isMouse(device)) continue;
+        CFArrayAppendValue(gDevices, device);
         pRegister(device, trampoline);
         pStart(device, 0);
         if (pIsBuiltIn && pIsBuiltIn(device)) openActuator(device);
     }
-    return (int32_t)count;
+    CFRelease(all);
+    return (int32_t)CFArrayGetCount(gDevices);
 }
 
 void MRStop(void) {

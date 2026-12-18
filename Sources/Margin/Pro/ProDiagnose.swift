@@ -12,6 +12,12 @@ enum ProDiagnose {
             trace(mode: arguments.count > index + 1 ? arguments[index + 1] : nil)
         } else if let index = arguments.firstIndex(of: "--audit"), arguments.count > index + 1 {
             audit(Array(arguments[(index + 1)...]))
+        } else if let index = arguments.firstIndex(of: "--suggest"), arguments.count > index + 1 {
+#if canImport(FoundationModels)
+            Suggest.run(Array(arguments[(index + 1)...]))
+#else
+            print("SUGGEST: this build has no FoundationModels")
+#endif
         } else if let index = arguments.firstIndex(of: "--drive"), arguments.count > index + 3 {
             drive(bundleID: arguments[index + 1], zone: arguments[index + 2], direction: arguments[index + 3],
                   site: arguments.count > index + 4 ? arguments[index + 4] : nil)
@@ -130,7 +136,7 @@ enum ProDiagnose {
         engine = GestureEngine(tuning: config.tuning, bindings: config.bindings(for: context))
         traceStart = ProcessInfo.processInfo.systemUptime
         print("Tracing Blender bindings, mode \(mode ?? "none"), for 30 seconds. Try each edge.")
-        MRStart({ _, touches, count, _, _ in ProDiagnose.traceFrame(touches, Int(count)) }, nil)
+        MRStart({ _, touches, count, _, _ in ProDiagnose.traceFrame(touches, Int(count)) }, nil, false)
         RunLoop.main.run(until: Date(timeIntervalSinceNow: 30))
         MRStop()
     }

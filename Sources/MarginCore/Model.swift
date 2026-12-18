@@ -390,6 +390,11 @@ public struct MarginConfig: Codable, Equatable, Sendable {
     public var haptics = HapticLevel.light
     public var hud = true
     public var holdCursor = true
+    /// Edges and corners are their own controls, apart from the pointer: from
+    /// the moment a finger lands in a zone the cursor stays put and no click,
+    /// tap-to-click or drag gets through, until the finger lifts or heads
+    /// into the middle of the pad.
+    public var separateEdges = true
     /// Holding Shift and Option slows sliders to a quarter of their speed.
     public var fineControl = true
     /// Edges only respond while Fn or Option is held. Corners are unaffected.
@@ -402,6 +407,13 @@ public struct MarginConfig: Codable, Equatable, Sendable {
     public var capsLayer = false
     /// Shows what the edges do the first time each app comes to the front.
     public var explainNewApps = true
+    /// A Magic Mouse has touch edges too, and a hand rests on them all the time.
+    public var magicMouse = false
+    /// Bundle IDs of apps where Margin does nothing at all, such as games.
+    public var disabledApps: [String] = []
+    /// A volume level, 0...1, that gets a stronger tick as a slide passes it, so
+    /// a usual level can be found by feel. Nil for none.
+    public var volumeNotch: Double?
     public var appearance = AppearanceMode.system
     public var tuning = Tuning()
     public var base: Profile
@@ -418,16 +430,29 @@ public struct MarginConfig: Codable, Equatable, Sendable {
         haptics = c.lenient(HapticLevel.self, forKey: .haptics) ?? .light
         hud = try c.decodeIfPresent(Bool.self, forKey: .hud) ?? true
         holdCursor = try c.decodeIfPresent(Bool.self, forKey: .holdCursor) ?? true
+        separateEdges = try c.decodeIfPresent(Bool.self, forKey: .separateEdges) ?? true
         fineControl = try c.decodeIfPresent(Bool.self, forKey: .fineControl) ?? true
         requireModifier = try c.decodeIfPresent(Bool.self, forKey: .requireModifier) ?? false
         songInMenuBar = try c.decodeIfPresent(Bool.self, forKey: .songInMenuBar) ?? true
         smartEdges = try c.decodeIfPresent(Bool.self, forKey: .smartEdges) ?? true
         capsLayer = try c.decodeIfPresent(Bool.self, forKey: .capsLayer) ?? false
         explainNewApps = try c.decodeIfPresent(Bool.self, forKey: .explainNewApps) ?? true
+        magicMouse = try c.decodeIfPresent(Bool.self, forKey: .magicMouse) ?? false
+        disabledApps = try c.decodeIfPresent([String].self, forKey: .disabledApps) ?? []
+        volumeNotch = (try c.decodeIfPresent(Double.self, forKey: .volumeNotch)).map { min(1, max(0, $0)) }
         appearance = c.lenient(AppearanceMode.self, forKey: .appearance) ?? .system
         tuning = try c.decodeIfPresent(Tuning.self, forKey: .tuning) ?? Tuning()
         base = try c.decode(Profile.self, forKey: .base)
         apps = try c.decodeIfPresent([Profile].self, forKey: .apps) ?? []
+    }
+
+    public func isDisabled(in bundleID: String?) -> Bool {
+        bundleID.map(disabledApps.contains) ?? false
+    }
+
+    public mutating func setDisabled(_ disabled: Bool, in bundleID: String) {
+        disabledApps.removeAll { $0 == bundleID }
+        if disabled { disabledApps.append(bundleID) }
     }
 
     public func profile(forBundleID bundleID: String?) -> Profile? {

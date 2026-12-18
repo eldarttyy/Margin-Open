@@ -83,3 +83,33 @@ private func dropped(_ gate: inout InputGate, _ event: InputGate.Event, now: Dou
     let normal = try JSONDecoder().decode(ZoneBinding.self, from: Data(#"{"sensitivity":1.4}"#.utf8))
     #expect(normal.sensitivity == 1.4)
 }
+
+@Test func aSwallowedPressCantBecomeADrag() {
+    var gate = InputGate()
+    gate.openClickGuard(now: 1)
+    gate.frame(now: 1.05)
+    do { let d = dropped(&gate, .mouseDown, now: 1.1); #expect(d) }
+    do { let d = dropped(&gate, .mouseDragged, now: 1.12); #expect(d) }
+    do { let d = dropped(&gate, .mouseUp, now: 1.14); #expect(d) }
+    do { let d = dropped(&gate, .mouseDragged, now: 1.16); #expect(!d) }
+}
+
+@Test func aHeldCursorIsntDragged() {
+    var gate = InputGate()
+    gate.hold(now: 1)
+    do { let d = dropped(&gate, .mouseDragged, now: 1.05); #expect(d) }
+    gate.releaseHold()
+    do { let d = dropped(&gate, .mouseDragged, now: 1.1); #expect(!d) }
+}
+
+@Test func separateEdgesIsOnByDefaultAndSurvivesOldFiles() throws {
+    #expect(MarginConfig.standard.separateEdges)
+    var old = MarginConfig.standard
+    old.separateEdges = false
+    let data = try JSONEncoder().encode(old)
+    #expect(try JSONDecoder().decode(MarginConfig.self, from: data).separateEdges == false)
+    var json = try JSONSerialization.jsonObject(with: data) as! [String: Any]
+    json.removeValue(forKey: "separateEdges")
+    let stripped = try JSONSerialization.data(withJSONObject: json)
+    #expect(try JSONDecoder().decode(MarginConfig.self, from: stripped).separateEdges)
+}

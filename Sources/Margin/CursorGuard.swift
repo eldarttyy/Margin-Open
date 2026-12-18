@@ -35,6 +35,7 @@ final class CursorGuard {
         let mask = CGEventMask(1 << CGEventType.mouseMoved.rawValue)
             | CGEventMask(1 << CGEventType.leftMouseDown.rawValue)
             | CGEventMask(1 << CGEventType.leftMouseUp.rawValue)
+            | CGEventMask(1 << CGEventType.leftMouseDragged.rawValue)
             | CGEventMask(1 << CGEventType.keyDown.rawValue)
             | CGEventMask(1 << CGEventType.keyUp.rawValue)
         guard let port = CGEvent.tapCreate(
@@ -105,6 +106,7 @@ final class CursorGuard {
         case .mouseMoved: input = .mouseMoved
         case .leftMouseDown: input = .mouseDown
         case .leftMouseUp: input = .mouseUp
+        case .leftMouseDragged: input = .mouseDragged
         case .keyDown, .keyUp:
             // Keys are only timed and checked for the Caps Lock layer. Which key
             // was pressed is never kept.

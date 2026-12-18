@@ -6,7 +6,7 @@ import Foundation
 /// therefore lapses once touch frames stop, whatever became of the finger.
 public struct InputGate: Sendable {
     public enum Event: Equatable, Sendable {
-        case mouseMoved, mouseDown, mouseUp
+        case mouseMoved, mouseDown, mouseUp, mouseDragged
         case keyDown(isCaps: Bool), keyUp(isCaps: Bool)
     }
 
@@ -66,6 +66,11 @@ public struct InputGate: Sendable {
         case .mouseUp:
             defer { droppedDown = false }
             return droppedDown
+        case .mouseDragged:
+            // A press that was swallowed must not turn into a drag, and a held
+            // cursor must not be dragged along either.
+            if holding, now - lastFrame > Self.staleAfter { holding = false }
+            return droppedDown || holding
         }
     }
 }

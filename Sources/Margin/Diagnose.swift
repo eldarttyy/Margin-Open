@@ -45,7 +45,7 @@ enum Diagnose {
         print("write-back keyboard: \(KeyboardBacklight.shared.level().map { KeyboardBacklight.shared.setLevel($0) } ?? false)")
 
         let seconds = CommandLine.arguments.contains("--no-wait") ? 0.0 : 12.0
-        let count = MRStart({ _, touches, count, _, _ in Diagnose.frame(touches, Int(count)) }, nil)
+        let count = MRStart({ _, touches, count, _, _ in Diagnose.frame(touches, Int(count)) }, nil, false)
         print("multitouch devices:  \(count)")
         print("haptic:              \(MRHaptic(3))")
         guard seconds > 0 else { MRStop(); return }
